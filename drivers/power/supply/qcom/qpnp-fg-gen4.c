@@ -222,6 +222,7 @@ struct fg_dt_props {
 	bool	soc_hi_res;
 	bool	sun_profile_only;
 	bool	j3s_batt_profile;
+	bool	bn61_batt_profile;
 	bool	k11a_batt_profile;
 	bool	soc_scale_mode;
 	bool	fg_increase_100soc_time;
@@ -2114,6 +2115,24 @@ static int fg_gen4_get_batt_profile(struct fg_dev *fg)
 	} else {
 #ifdef CONFIG_BATT_VERIFY_BY_DS28E16
 		profile_node = ERR_PTR(-ENXIO);
+		/*
+		 * BN61 6000mAh cells are installed on top of the stock BMS,
+		 * which may enumerate as any of the supported vendors. Force
+		 * the 6000mAh profile whenever it is present in the DTS so
+		 * the gauge is calibrated for the real cell capacity.
+		 */
+		if (chip->dt.bn61_batt_profile && !fg->profile_already_find) {
+			profile_node = of_batterydata_get_best_profile(batt_node,
+					fg->batt_id_ohms / 1000, "j3ssun_6000mah");
+			if (!IS_ERR_OR_NULL(profile_node)) {
+				pr_info("bn61: using 6000mAh battery profile\n");
+				fg->profile_already_find = true;
+				retry_batt_profile = BATT_PROFILE_RETRY_COUNT_MAX;
+			} else {
+				pr_warn("bn61: 6000mAh profile not found, falling back\n");
+				profile_node = ERR_PTR(-ENXIO);
+			}
+		}
 		/* if cmdline battery profile vendor is passed to fg driver, use cmdline result */
 		if (is_batt_vendor_gyb && !fg->profile_already_find) {
 			pr_err("is_batt_vendor_gyb is %d\n", is_batt_vendor_gyb);
@@ -7016,6 +7035,7 @@ static int fg_gen4_parse_dt(struct fg_gen4_chip *chip)
 	chip->dt.soc_hi_res = of_property_read_bool(node, "qcom,soc-hi-res");
 	chip->dt.sun_profile_only = of_property_read_bool(node, "qcom,sun-profile-only");
 	chip->dt.j3s_batt_profile = of_property_read_bool(node, "qcom,j3s-batt-profile");
+	chip->dt.bn61_batt_profile = of_property_read_bool(node, "qcom,bn61-batt-profile");
 	chip->dt.k11a_batt_profile = of_property_read_bool(node, "qcom,k11a-batt-profile");
 
 	chip->dt.fg_increase_100soc_time = of_property_read_bool(node, "qcom,fg-increase-100soc-time");

@@ -684,6 +684,7 @@ And public attribution of xiaomi platforms(like alioth and so and)
 		#include "fg-gen4-batterydata-alioth-FMT-4520mah.dtsi"
 		#include "fg-gen4-batterydata-alioth-GY-4520mah.dtsi"
 		#include "fg-gen4-batterydata-apollo-sun-5000mah.dtsi"
+		#include "fg-gen4-batterydata-alioth-bn61-6000mah.dtsi"
 	};
 
 	onewire_gpio: onewire_gpio {

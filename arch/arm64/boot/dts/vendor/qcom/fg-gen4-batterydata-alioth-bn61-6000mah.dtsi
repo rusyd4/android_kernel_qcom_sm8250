@@ -140,6 +140,6 @@ qcom,4599811_xiaomi_bn61_6000mah_averaged_masterslave_may28th2020 {
 		 DD 04 06 02
 		 84 00 D2 00
 		 C0 00 FA 00
-		 AD 13 00 00
+		 70 17 00 00
 	];
 };

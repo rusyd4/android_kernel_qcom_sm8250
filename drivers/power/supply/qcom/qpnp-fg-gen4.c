@@ -2421,7 +2421,7 @@ static void clear_battery_profile(struct fg_dev *fg)
 static bool is_profile_load_required(struct fg_gen4_chip *chip)
 {
 	struct fg_dev *fg = &chip->fg;
-	u8 buf[PROFILE_COMP_LEN], val;
+	u8 buf[PROFILE_LEN], val;
 	bool profiles_same = false, valid_integrity = false;
 	int rc, i;
 	u8 white_list_values[] = {
@@ -2467,15 +2467,21 @@ static bool is_profile_load_required(struct fg_gen4_chip *chip)
 			return true;
 		}
 
+		/*
+		 * Compare the full profile, not just the first PROFILE_COMP_LEN
+		 * bytes. The nominal capacity word sits at the tail of the profile,
+		 * so a truncated comparison treats two profiles that differ only in
+		 * capacity as identical and skips loading the new one.
+		 */
 		rc = fg_sram_read(fg, PROFILE_LOAD_WORD, PROFILE_LOAD_OFFSET,
-				buf, PROFILE_COMP_LEN, FG_IMA_DEFAULT);
+				buf, PROFILE_LEN, FG_IMA_DEFAULT);
 		if (rc < 0) {
 			pr_err("Error in reading battery profile, rc:%d\n", rc);
 			fg->profile_load_status = PROFILE_SKIPPED;
 			return false;
 		}
 		profiles_same = memcmp(chip->batt_profile, buf,
-					PROFILE_COMP_LEN) == 0;
+					PROFILE_LEN) == 0;
 		if (profiles_same) {
 			fg_dbg(fg, FG_STATUS, "Battery profile is same, not loading it\n");
 			fg->profile_load_status = PROFILE_LOADED;

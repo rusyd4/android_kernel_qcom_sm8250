@@ -1857,11 +1857,15 @@ static int bq2597x_init_device(struct bq2597x *bq)
 
 	ret = bq2597x_read_byte(bq, BQ2597X_REG_13, &val);
 	bq_err("Bq device ID = 0x%02X\n", val);
-	if (!ret && val == BQ25968_DEV_ID) {
-		bq_err("Bq device ID = 0x%02X\n", val);
-		return 0;
-	}
+	if (!ret && val == BQ25968_DEV_ID)
+		bq_err("BQ25968 variant: applying regulation thresholds\n");
 
+	/*
+	 * Must run for every variant. Returning early for BQ25968 left REG_05
+	 * (VDROP threshold/deglitch) at its POR value and EN_REGULATION off,
+	 * so the pump tripped on IBUS UCP right after each FC2 entry and the
+	 * policy manager kept falling back to the switching charger.
+	 */
 	bq2597x_init_regulation(bq);
 
 	return 0;

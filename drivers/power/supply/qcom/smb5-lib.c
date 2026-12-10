@@ -42,26 +42,6 @@
 bool off_charge_flag;
 static bool first_boot_flag;
 
-/*
- * TEMPORARY DEBUG (remove before merging upstream)
- *
- * Traces every release of the MAIN_ICL_MIN_VOTER usb ICL vote together with
- * the caller, so the ~8s wakeup that drops the input current limit right
- * before each charge pump UCP trip can be attributed. The pump only gets
- * ~140ms between the vote release and the UCP alarm.
- */
-#define SMBB_TRACE_ICL_MIN_RELEASE(where)                                    \
-	pr_info("ICL_MIN_RELEASE %s: main_icl_min_voted=%d sw_chg_en=%d teardown=%d caller=%pS\n", \
-		where,                                                       \
-		chg->usb_icl_votable ?                                       \
-			is_client_vote_enabled(chg->usb_icl_votable,         \
-					       MAIN_ICL_MIN_VOTER) : -1,     \
-		chg->usb_icl_votable ?                                       \
-			(int)get_client_vote(chg->usb_icl_votable,           \
-					     MAIN_ICL_MIN_VOTER) : -1,       \
-		chg->six_pin_step_charge_enable,                             \
-		__builtin_return_address(0))
-
 static void update_sw_icl_max(struct smb_charger *chg, int pst);
 static int smblib_get_prop_typec_mode(struct smb_charger *chg);
 static int smblib_dc_therm_charging(struct smb_charger *chg,
@@ -617,7 +597,6 @@ static const struct apsd_result *smblib_get_apsd_result(struct smb_charger *chg)
 	if (result == &smblib_apsd_results[HVDCP3] && chg->fake_hvdcp3) {
 		pr_info("fake hvdcp3, set as hvdcp2");
 		result = &smblib_apsd_results[HVDCP2];
-		SMBB_TRACE_ICL_MIN_RELEASE("apsd-fake-hvdcp3");
 		vote(chg->usb_icl_votable, MAIN_ICL_MIN_VOTER, false, 0);
 		vote(chg->usb_icl_votable, HVDCP2_ICL_VOTER, true, 2000000);
 		vote(chg->fcc_votable, HVDCP2_FCC_VOTER, true, 2000000);
@@ -3690,11 +3669,10 @@ int smblib_set_prop_battery_charging_enabled(struct smb_charger *chg,
 
 
 	} else {
-		if (chg->six_pin_step_charge_enable) {
-			SMBB_TRACE_ICL_MIN_RELEASE("set_batt_chg_en=1");
+		if (chg->six_pin_step_charge_enable)
 			vote(chg->usb_icl_votable, MAIN_ICL_MIN_VOTER,
 						false, 0);
-		} else
+		else
 			vote(chg->usb_icl_votable, MAIN_CHG_SUSPEND_VOTER,
 						false, 0);
 #if (!defined CONFIG_FUEL_GAUGE_BQ27Z561) && (!defined CONFIG_DUAL_FUEL_GAUGE_BQ27Z561)
@@ -7554,7 +7532,6 @@ irqreturn_t dc_power_on_irq_handler(int irq, void *data)
 						false, 0);
 				vote(chg->fcc_votable, SIX_PIN_VFLOAT_VOTER,
 						false, 0);
-				SMBB_TRACE_ICL_MIN_RELEASE("dc_power_on_irq");
 				vote(chg->usb_icl_votable, MAIN_ICL_MIN_VOTER,
 						false, 0);
 			}
@@ -9800,7 +9777,6 @@ static void typec_src_removal(struct smb_charger *chg)
 		chg->flag_second_ffc_term_current = false;
 		vote(chg->fv_votable, SIX_PIN_VFLOAT_VOTER, false, 0);
 		vote(chg->fcc_votable, SIX_PIN_VFLOAT_VOTER, false, 0);
-		SMBB_TRACE_ICL_MIN_RELEASE("typec_src_removal");
 		vote(chg->usb_icl_votable, MAIN_ICL_MIN_VOTER, false, 0);
 	}
 

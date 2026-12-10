@@ -37,15 +37,7 @@
 #define BUS_OVP_THRESHOLD 12000
 #define BUS_OVP_ALARM_THRESHOLD 9500
 
-/*
- * Minimum VBUS headroom over 2*VBAT that the charge pump needs to stay in
- * regulation. The pump's own VDROP protection trips at 300/400mV, so the
- * target must clear that plus the adapter/cable droop seen under load
- * (measured ~250mV at 1.2A on this device). The stock 700mV left only a
- * ~200mV margin, so every FC2 entry ended in VBUS_ERROR_LOW and the PM
- * bounced back to the switching charger.
- */
-#define BUS_VOLT_INIT_UP 1000
+#define BUS_VOLT_INIT_UP 700
 #define MIN_ADATPER_VOLTAGE_11V 11000
 #define CAPACITY_HIGH_THR 90
 

@@ -36,21 +36,8 @@
 #define BUS_OVP_THRESHOLD 12000
 #define BUS_OVP_ALARM_THRESHOLD 9500
 
-/*
- * Requested VBUS overshoot above 2*VBAT for the div2 charge pump.
- *
- * This is the *requested* headroom; the adapter settles ~205-222mV lower
- * under load, so the pump only sees (init - sag). Measured on alioth with
- * a PPS source: sag medians 205mV, and bus current tracks the remaining
- * headroom at roughly 223mOhm effective (130mV -> 880mA, 420mV -> 2180mA).
- *
- * 200mV of real headroom was not enough to push the pump past ~1.1A, so it
- * idled at ~9W of a ~28W contract. 850mV requested leaves ~645mV real,
- * which the model puts at ~3.0A bus / ~6A battery, while still staying
- * under the pump's 400mV VDROP trip by a wide margin.
- */
-#define BUS_VOLT_INIT_UP_NORMAL 850
-#define BUS_VOLT_INIT_UP_K81 850
+#define BUS_VOLT_INIT_UP_NORMAL 400
+#define BUS_VOLT_INIT_UP_K81 700
 static int BUS_VOLT_INIT_UP;
 #define MIN_ADATPER_VOLTAGE_11V 11000
 

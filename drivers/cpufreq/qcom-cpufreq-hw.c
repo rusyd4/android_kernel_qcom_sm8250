@@ -4,6 +4,7 @@
  */
 
 #include <linux/cpufreq.h>
+#include <linux/debugfs.h>
 #include <linux/init.h>
 #include <linux/interrupt.h>
 #include <linux/kernel.h>
@@ -15,6 +16,7 @@
 #include <linux/energy_model.h>
 #include <linux/sched.h>
 #include <linux/cpu_cooling.h>
+#include <linux/seq_file.h>
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/dcvsh.h>
@@ -460,6 +462,8 @@ static int cpuhp_qcom_online(unsigned int cpu)
 	return 0;
 }
 
+static void qcom_cpufreq_hw_lut_debugfs(struct cpufreq_qcom *c, int index);
+
 static bool of_find_freq(u32 *of_table, int of_len, long frequency)
 {
 	int i;
@@ -593,6 +597,9 @@ static int qcom_cpufreq_hw_read_lut(struct platform_device *pdev,
 
 	c->lut_max_entries = i;
 	c->table[i].frequency = CPUFREQ_TABLE_END;
+
+	qcom_cpufreq_hw_lut_debugfs(c, domain_index);
+
 	for_each_cpu(cpu, &c->related_cpus) {
 		per_cpu(cpufreq_boost_pcpu, cpu).c = c;
 		per_cpu(cpufreq_boost_pcpu, cpu).max_index = max_index - 1;
@@ -619,6 +626,76 @@ err_of_table:
 err_cpufreq_table:
 	devm_kfree(dev, c->table);
 	return ret;
+}
+
+/*
+ * Dump the raw hardware LUT, including rows the DT whitelist rejected.
+ *
+ * qcom_cpufreq_hw_read_lut() marks any frequency not listed in
+ * qcom,cpufreq-table-N as CPUFREQ_ENTRY_INVALID, so a low OPP present in
+ * hardware but absent from DT looks identical to an OPP the silicon does
+ * not have. This makes the difference visible.
+ */
+static int qcom_cpufreq_hw_lut_show(struct seq_file *m, void *unused)
+{
+	struct cpufreq_qcom *c = m->private;
+	u32 data, src, lval, core_count, volt, i;
+
+	u32 freq;
+
+	seq_puts(m, "# idx  freq(kHz)  volt(uV)  cores  src\n");
+	for (i = 0; i < c->lut_max_entries; i++) {
+		data = readl_relaxed(c->reg_bases[REG_FREQ_LUT_TABLE] +
+				     i * lut_row_size);
+		src = (data & GENMASK(31, 30)) >> 30;
+		lval = data & GENMASK(7, 0);
+		core_count = CORE_COUNT_VAL(data);
+
+		/* Decode from the register: table[] holds ~0u for rejected rows. */
+		if (src)
+			freq = c->xo_rate * lval / 1000;
+		else
+			freq = c->cpu_hw_rate / 1000;
+
+		volt = readl_relaxed(c->reg_bases[REG_VOLT_LUT_TABLE] +
+				     i * lut_row_size);
+		volt = (volt & GENMASK(11, 0)) * 1000;
+
+		seq_printf(m, "  %2u  %9u  %8u  %5u  %3u%s\n", i, freq, volt,
+			   core_count, src,
+			   c->table[i].frequency == CPUFREQ_ENTRY_INVALID ?
+			   "  <- not in qcom,cpufreq-table" : "");
+	}
+	return 0;
+}
+
+static int qcom_cpufreq_hw_lut_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, qcom_cpufreq_hw_lut_show, inode->i_private);
+}
+
+static const struct file_operations qcom_cpufreq_hw_lut_fops = {
+	.open		= qcom_cpufreq_hw_lut_open,
+	.read		= seq_read,
+	.llseek		= seq_lseek,
+	.release	= single_release,
+};
+
+static void qcom_cpufreq_hw_lut_debugfs(struct cpufreq_qcom *c, int index)
+{
+	static struct dentry *dir;
+	char name[4];
+
+	if (!dir) {
+		dir = debugfs_create_dir("qcom_cpufreq_lut", NULL);
+		if (IS_ERR_OR_NULL(dir)) {
+			dir = NULL;
+			return;
+		}
+	}
+
+	snprintf(name, sizeof(name), "%d", index);
+	debugfs_create_file(name, 0400, dir, c, &qcom_cpufreq_hw_lut_fops);
 }
 
 static int qcom_get_related_cpus(int index, struct cpumask *m)
